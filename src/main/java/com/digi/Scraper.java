@@ -5,71 +5,62 @@ import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 import org.jsoup.select.Elements;
 
-import java.io.File;
 import java.io.FileWriter;
 import java.io.IOException;
 
 public class Scraper {
 
     public static void main(String[] args) {
+        // Configuración inicial
+        String urlBase = "https://books.toscrape.com/";
+        String proximaPagina = "index.html";
         
-        // ----------------------------------------------------
-        // FASE 1: Recolección y Acceso al Dato No Estructurado
-        // ----------------------------------------------------
-        
-        // 1. Crear el StringBuilder para construir el contenido del CSV
         StringBuilder csvData = new StringBuilder();
-        csvData.append("Titulo;Precio_Euros\n"); // Cabecera del CSV
-        
+        csvData.append("Titulo;Precio_Euros\n"); 
+
+        System.out.println("Iniciando scraping de todas las páginas...");
+
         try {
-            // Carga el archivo HTML estático localmente
-            File input = new File("index.html");
-            Document doc = Jsoup.parse(input, "UTF-8", ""); 
-            
-            System.out.println("Documento HTML cargado. Iniciando el scraping (Extracción de datos)...");
-            
-            // 2. Seleccionar todos los contenedores de producto
-            Elements productos = doc.select(".producto"); 
-            
-            // ----------------------------------------------------
-            // FASE 2: Preprocesamiento (Extracción y Limpieza)
-            // Tareas del Alumno: Completar la lógica de extracción y limpieza.
-            // ----------------------------------------------------
-            
-            for (Element producto : productos) {
-                
-                // Tarea A: Extraer el título
-                String titulo = producto.select(".titulo-producto").text();
-                
-                // Tarea B: Extraer el precio como texto
-                String precioTexto = producto.select(".precio").text();
-                
-                // Tarea C: Limpieza del Dato (EL ALUMNO COMPLETA ESTA LÓGICA)
-                String precioLimpio = precioTexto;
-                
-                // ----------------------------------------------------------------------------------
-                //  *** CÓDIGO A COMPLETAR POR EL ALUMNO (SOLUCIÓN DEL PROFESOR ABAJO) ***
-                //  1. Eliminar el símbolo de moneda (" €")
-                //  2. Reemplazar la coma decimal por un punto decimal (para ser compatible con CSV/Números)
-                precioLimpio = precioLimpio.replace(" €", "").replace(",", "."); 
-                //  (Opcional: Filtrar precios obviamente erróneos si deseas añadir un reto de limpieza)
-                // ----------------------------------------------------------------------------------
-                
-                // 3. Estructurar el dato: Añadir al StringBuilder en formato CSV
-                csvData.append(titulo).append(";").append(precioLimpio).append("\n");
+            // While para recorrer todas las páginas 
+            while (proximaPagina != null) {
+                String urlActual = urlBase;
+                if (!proximaPagina.equals("index.html") && !proximaPagina.startsWith("catalogue/")) {
+                    urlActual += "catalogue/";
+                }
+                urlActual += proximaPagina;
+
+                System.out.println("Procesando: " + urlActual);
+                Document doc = Jsoup.connect(urlActual).get(); // Conexión remota
+
+                Elements libros = doc.select(".product_pod");
+
+                for (Element libro : libros) {
+                    // Extracción de Título (del atributo 'title' para evitar texto cortado)
+                    String titulo = libro.select("h3 a").attr("title");
+                    
+                    String precioTexto = libro.select(".price_color").text();
+                    String precioLimpio = precioTexto.replace("£", "").replace("Â£", "").trim();
+                    
+                    csvData.append(titulo).append(";").append(precioLimpio).append("\n");
+                }
+
+                Element botonSiguiente = doc.selectFirst("li.next a");
+                if (botonSiguiente != null) {
+                    proximaPagina = botonSiguiente.attr("href");
+                } else {
+                    proximaPagina = null; 
+                }
             }
-            
-            // ----------------------------------------------------
-            // FASE 3: Guardar el archivo (Resultado Estructurado)
-            // ----------------------------------------------------
-            System.out.println("Extracción completada. Guardando datos en productos_limpios.csv");
+
             FileWriter writer = new FileWriter("productos_limpios.csv");
             writer.write(csvData.toString());
             writer.close();
-            System.out.println("Proceso finalizado con éxito. Revisa el archivo productos_limpios.csv");
             
+            System.out.println("--- PROCESO COMPLETADO ---");
+            System.out.println("Se han guardado todos los libros en 'productos_limpios.csv'");
+
         } catch (IOException e) {
-            System.err.println("Error al acceder al archivo index.html o al escribir el CSV.");
+            System.err.println("Error durante el proceso de scraping: " + e.getMessage());
             e.printStackTrace();
         }
     }

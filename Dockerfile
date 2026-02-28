@@ -1,8 +1,6 @@
-# Usa una imagen base de Java 17 ligera
-FROM eclipse-temurin:17-jdk-focal
-
-# Instala Maven, la herramienta para construir el proyecto
+FROM eclipse-temurin:25-jdk
 RUN apt-get update && apt-get install -y maven coreutils
+
 
 # Establece el directorio de trabajo dentro del contenedor
 WORKDIR /app
